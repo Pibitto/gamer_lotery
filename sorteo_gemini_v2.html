@@ -1,0 +1,609 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sorteo de Deseos | Dark Minimal</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <style>
+        /* Tipografía súper moderna y geométrica */
+        @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800;900&display=swap');
+        
+        body {
+            font-family: 'Outfit', sans-serif;
+            background-color: #000000; /* Fondo negro puro */
+            color: #F4F4F5; /* Texto blanquecino/gris claro */
+            min-height: 100vh;
+        }
+
+        /* Animaciones muy sutiles */
+        @keyframes fade-in-up {
+            0% { opacity: 0; transform: translateY(10px); }
+            100% { opacity: 1; transform: translateY(0); }
+        }
+        .animate-fade {
+            animation: fade-in-up 0.5s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+
+        /* Inputs minimalistas para modo oscuro */
+        .input-minimal {
+            background: transparent;
+            border: none;
+            border-bottom: 2px solid #27272A; /* Gris oscuro */
+            border-radius: 0;
+            padding: 8px 4px;
+            outline: none;
+            transition: border-color 0.3s ease;
+            width: 100%;
+            color: #FFFFFF;
+        }
+        .input-minimal:focus {
+            border-bottom-color: #FFFFFF;
+        }
+        .input-minimal::placeholder {
+            color: #52525B;
+        }
+
+        /* Quitar flechas de los números */
+        input[type="number"]::-webkit-inner-spin-button,
+        input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+        input[type="number"] { -moz-appearance: textfield; }
+
+        /* Bolitas del historial minimalistas oscuras */
+        .history-ball {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 38px;
+            height: 38px;
+            border-radius: 50%;
+            border: 1px solid #27272A;
+            background: #09090B;
+            font-size: 0.85rem;
+            font-weight: 600;
+            color: #71717A;
+            margin: 4px;
+            transition: all 0.3s ease;
+        }
+        /* Colores neón sutiles para los ganadores */
+        .history-ball.win-p1 { background: #1D4ED8; color: white; border-color: #3B82F6; box-shadow: 0 0 10px rgba(59,130,246,0.3); }
+        .history-ball.win-p2 { background: #BE123C; color: white; border-color: #F43F5E; box-shadow: 0 0 10px rgba(244,63,94,0.3); }
+
+        /* Bola principal minimalista */
+        .main-ball {
+            transition: all 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        /* Transición suave para el anillo del reloj */
+        .timer-circle-anim {
+            transition: stroke-dashoffset 1s linear;
+        }
+    </style>
+</head>
+<body class="flex flex-col items-center justify-center p-4">
+
+    <!-- Botón de Sonido Flotante -->
+    <button id="btn-sound" onclick="toggleSound()" class="fixed top-6 right-6 z-50 p-3 bg-zinc-900 border border-zinc-800 rounded-full shadow-lg hover:bg-zinc-800 transition-all text-xl" title="Activar/Desactivar Sonido">
+        🔊
+    </button>
+
+    <!-- Contenedor principal oscuro -->
+    <div id="app" class="w-full max-w-3xl bg-[#0A0A0A] border border-zinc-800/80 shadow-[0_0_50px_rgba(0,0,0,0.5)] rounded-3xl p-8 md:p-12 relative overflow-hidden my-8">
+        
+        <!-- ========================================== -->
+        <!-- PANTALLA 1: CONFIGURACIÓN                  -->
+        <!-- ========================================== -->
+        <div id="screen-config" class="animate-fade">
+            <div class="text-center mb-12">
+                <h1 class="text-4xl md:text-5xl font-black tracking-tighter mb-3 text-white">Sorteo de Deseos</h1>
+                <p class="text-zinc-400 font-light tracking-wide">Configura las reglas de vuestra partida.</p>
+            </div>
+            
+            <div class="space-y-12 max-w-xl mx-auto">
+                <!-- Nombres -->
+                <div>
+                    <h3 class="text-xs font-bold uppercase tracking-[0.2em] text-zinc-500 mb-5">1. Los Jugadores</h3>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                        <div>
+                            <label class="block text-xs font-bold text-blue-400 mb-2 tracking-wider">JUGADOR 1 (AZUL)</label>
+                            <input type="text" id="cfg-p1-name" value="Jugador 1" class="input-minimal text-xl" placeholder="Ej: Eze">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-rose-400 mb-2 tracking-wider">JUGADOR 2 (ROSA)</label>
+                            <input type="text" id="cfg-p2-name" value="Jugador 2" class="input-minimal text-xl" placeholder="Ej: Invitado">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Reglas -->
+                <div>
+                    <h3 class="text-xs font-bold uppercase tracking-[0.2em] text-zinc-500 mb-5">2. Las Reglas</h3>
+                    <div class="space-y-6">
+                        <div class="flex justify-between items-end border-b border-zinc-800/50 pb-2">
+                            <label class="text-base font-light text-zinc-300">Total de números (bombo):</label>
+                            <input type="number" id="cfg-total" value="50" class="input-minimal text-right text-xl font-semibold w-20 !border-none !p-0">
+                        </div>
+                        <div class="flex justify-between items-end border-b border-zinc-800/50 pb-2">
+                            <label class="text-base font-light text-zinc-300">Deseos por persona:</label>
+                            <input type="number" id="cfg-deseos" value="3" class="input-minimal text-right text-xl font-semibold w-20 !border-none !p-0">
+                        </div>
+                        <div class="flex justify-between items-end border-b border-zinc-800/50 pb-2">
+                            <label class="text-base font-light text-zinc-300">Timer al ganar (segundos):</label>
+                            <input type="number" id="cfg-timer" value="30" class="input-minimal text-right text-xl font-semibold w-20 !border-none !p-0">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="text-center mt-14">
+                <button onclick="goToSetup()" class="bg-white hover:bg-zinc-200 text-black font-bold text-lg py-4 px-14 rounded-full transition-transform active:scale-95 w-full md:w-auto tracking-wide shadow-[0_0_20px_rgba(255,255,255,0.1)]">
+                    Continuar →
+                </button>
+            </div>
+        </div>
+
+        <!-- ========================================== -->
+        <!-- PANTALLA 2: ELEGIR DESEOS                  -->
+        <!-- ========================================== -->
+        <div id="screen-setup" class="hidden animate-fade">
+            <div class="text-center mb-10">
+                <h2 class="text-3xl md:text-4xl font-black tracking-tighter mb-2 text-white">Elegid vuestros deseos</h2>
+                <p class="text-zinc-400 font-light">Cada uno introduce sus números y el premio oculto.</p>
+            </div>
+            
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-10">
+                <!-- Jugador 1 -->
+                <div class="bg-zinc-900/40 p-6 rounded-2xl border border-zinc-800">
+                    <h3 id="title-j1" class="text-xl font-bold text-blue-400 mb-6 border-b border-zinc-800 pb-3 text-center tracking-wide">JUGADOR 1</h3>
+                    <div id="inputs-j1" class="space-y-4"></div>
+                </div>
+
+                <!-- Jugador 2 -->
+                <div class="bg-zinc-900/40 p-6 rounded-2xl border border-zinc-800">
+                    <h3 id="title-j2" class="text-xl font-bold text-rose-400 mb-6 border-b border-zinc-800 pb-3 text-center tracking-wide">JUGADOR 2</h3>
+                    <div id="inputs-j2" class="space-y-4"></div>
+                </div>
+            </div>
+
+            <div class="flex flex-col items-center mt-12 space-y-5">
+                <button onclick="startGame()" class="bg-white hover:bg-zinc-200 text-black font-bold text-lg py-4 px-14 rounded-full transition-transform active:scale-95 w-full md:w-auto tracking-wide shadow-[0_0_20px_rgba(255,255,255,0.1)]">
+                    ¡Comenzar Sorteo!
+                </button>
+                <button onclick="goBack('screen-config')" class="text-sm text-zinc-500 hover:text-white transition-colors tracking-wide">
+                    Volver a los ajustes
+                </button>
+            </div>
+        </div>
+
+        <!-- ========================================== -->
+        <!-- PANTALLA 3: EL JUEGO                       -->
+        <!-- ========================================== -->
+        <div id="screen-game" class="hidden flex flex-col items-center justify-center animate-fade">
+            
+            <!-- Indicador de Turno -->
+            <div id="turn-indicator" class="text-xs font-bold tracking-[0.2em] uppercase mb-10 px-6 py-2 rounded-full border border-zinc-800 bg-zinc-900/50 text-zinc-300">
+                Turno: Jugador 1
+            </div>
+
+            <!-- Bola del Sorteo -->
+            <div id="bola-sorteo" class="main-ball w-48 h-48 md:w-56 md:h-56 rounded-full border-[6px] border-zinc-800 flex items-center justify-center mb-10 bg-zinc-950 relative shadow-inner">
+                <span id="numero-text" class="text-7xl md:text-8xl font-black text-white tracking-tighter">?</span>
+            </div>
+
+            <!-- Controles -->
+            <button id="btn-sacar" onclick="sacarNumero()" class="bg-white hover:bg-zinc-200 text-black font-bold text-xl py-4 px-14 rounded-full transition-transform transform active:scale-95 w-full md:w-auto shadow-[0_0_30px_rgba(255,255,255,0.15)] tracking-wide">
+                Sacar Número
+            </button>
+
+            <!-- Zona de Premio y Reloj Circular -->
+            <div id="premio-container" class="mt-10 text-center hidden min-h-[160px] w-full bg-zinc-900/80 rounded-2xl p-8 border border-zinc-800">
+                <h2 id="premio-text" class="text-2xl md:text-3xl font-bold mb-6 text-white tracking-tight"></h2>
+                
+                <!-- RELOJ CIRCULAR SVG -->
+                <div id="reloj-wrapper" class="relative w-32 h-32 mx-auto hidden flex items-center justify-center">
+                    <svg class="absolute inset-0 w-full h-full transform -rotate-90">
+                        <!-- Círculo de fondo oscuro -->
+                        <circle cx="64" cy="64" r="58" stroke="#27272A" stroke-width="8" fill="none" />
+                        <!-- Círculo animado brillante -->
+                        <circle id="timer-circle" cx="64" cy="64" r="58" stroke="#FBBF24" stroke-width="8" fill="none" stroke-linecap="round" class="timer-circle-anim drop-shadow-[0_0_8px_rgba(251,191,36,0.6)]" />
+                    </svg>
+                    <!-- Número en el centro del reloj -->
+                    <span id="timer-text" class="text-4xl font-black text-white relative z-10 tracking-tighter"></span>
+                </div>
+            </div>
+
+            <!-- Panel de Historial de Números -->
+            <div class="mt-14 w-full pt-8 border-t border-zinc-800/80">
+                <h3 class="text-center text-xs font-bold uppercase tracking-[0.2em] text-zinc-600 mb-6">Números Salidos</h3>
+                <div id="historial-container" class="flex flex-wrap justify-center content-start max-h-32 overflow-y-auto p-1 scrollbar-hide">
+                    <!-- Bolitas aquí -->
+                </div>
+            </div>
+
+        </div>
+
+        <!-- Modal de Alerta Minimalista Oscuro -->
+        <div id="custom-alert" class="fixed inset-0 bg-black/60 backdrop-blur-md hidden items-center justify-center z-50 animate-fade">
+            <div class="bg-zinc-900 p-8 rounded-3xl max-w-sm w-full text-center shadow-2xl border border-zinc-800 mx-4">
+                <p id="alert-message" class="text-white text-lg font-medium mb-8 tracking-wide"></p>
+                <button onclick="closeAlert()" class="bg-white hover:bg-zinc-200 text-black font-bold py-3 px-8 rounded-full w-full transition-transform active:scale-95">Vale</button>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- ========================================== -->
+    <!-- LÓGICA DEL JUEGO                           -->
+    <!-- ========================================== -->
+    <script>
+        let config = { total: 50, deseos: 3, timer: 30, p1Name: "Jugador 1", p2Name: "Jugador 2" };
+        let premios = {};
+        let numerosDisponibles = [];
+        let numerosSacados = [];
+        let turnoActual = 1;
+        let timerInterval = null;
+
+        // --- SISTEMA DE SONIDO ---
+        let audioCtx = null;
+        let isSoundEnabled = true;
+
+        function initAudio() {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        function toggleSound() {
+            isSoundEnabled = !isSoundEnabled;
+            const btn = document.getElementById('btn-sound');
+            if (isSoundEnabled) {
+                btn.innerText = "🔊";
+                btn.classList.remove('opacity-50', 'bg-zinc-800');
+                initAudio();
+            } else {
+                btn.innerText = "🔇";
+                btn.classList.add('opacity-50', 'bg-zinc-800');
+            }
+        }
+
+        function playTone(freq, type, duration, vol=0.1) {
+            if (!isSoundEnabled || !audioCtx) return;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+            gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + duration);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start();
+            osc.stop(audioCtx.currentTime + duration);
+        }
+        
+        function soundTick() { playTone(800, 'sine', 0.05, 0.02); }
+        function soundWin() {
+            playTone(523.25, 'triangle', 0.2, 0.1); 
+            setTimeout(() => playTone(659.25, 'triangle', 0.2, 0.1), 150); 
+            setTimeout(() => playTone(783.99, 'triangle', 0.4, 0.1), 300); 
+        }
+        function soundFail() {
+            playTone(300, 'sine', 0.2, 0.05);
+            setTimeout(() => playTone(250, 'sine', 0.3, 0.05), 150);
+        }
+
+        // --- CIRCUNFERENCIA DEL RELOJ ---
+        // Radio es 58. Circunferencia = 2 * PI * 58 ≈ 364.42
+        const TIMER_CIRCUMFERENCE = 2 * Math.PI * 58;
+        document.getElementById('timer-circle').style.strokeDasharray = TIMER_CIRCUMFERENCE;
+
+        // Alertas minimalistas
+        function showAlert(msg) {
+            document.getElementById('alert-message').innerText = msg;
+            document.getElementById('custom-alert').style.display = 'flex';
+        }
+        function closeAlert() { document.getElementById('custom-alert').style.display = 'none'; }
+
+        // Navegación
+        function showScreen(screenId) {
+            ['screen-config', 'screen-setup', 'screen-game'].forEach(id => {
+                document.getElementById(id).classList.add('hidden');
+            });
+            const screen = document.getElementById(screenId);
+            screen.classList.remove('hidden');
+            
+            screen.classList.remove('animate-fade');
+            void screen.offsetWidth;
+            screen.classList.add('animate-fade');
+        }
+
+        function goBack(screenId) { showScreen(screenId); }
+
+        function goToSetup() {
+            initAudio(); 
+            
+            config.total = parseInt(document.getElementById('cfg-total').value);
+            config.deseos = parseInt(document.getElementById('cfg-deseos').value);
+            config.timer = parseInt(document.getElementById('cfg-timer').value);
+            config.p1Name = document.getElementById('cfg-p1-name').value.trim() || "Jugador 1";
+            config.p2Name = document.getElementById('cfg-p2-name').value.trim() || "Jugador 2";
+
+            if (isNaN(config.total) || isNaN(config.deseos) || isNaN(config.timer) || config.total <= 0 || config.deseos <= 0) {
+                showAlert("Por favor, introduce números válidos en las reglas.");
+                return;
+            }
+            if (config.timer < 0) config.timer = 0; 
+
+            if (config.total < config.deseos * 2) {
+                showAlert("El bombo necesita más números que la suma de vuestros deseos.");
+                return;
+            }
+
+            document.getElementById('title-j1').innerText = config.p1Name;
+            document.getElementById('title-j2').innerText = config.p2Name;
+
+            // Generar inputs J1
+            const containerJ1 = document.getElementById('inputs-j1');
+            containerJ1.innerHTML = '';
+            for (let i = 0; i < config.deseos; i++) {
+                containerJ1.innerHTML += `
+                    <div class="flex items-center space-x-3 bg-zinc-950 p-2 rounded-xl border border-zinc-800/50 transition focus-within:border-blue-500/50">
+                        <input type="number" id="j1-num-${i}" placeholder="Nº" class="input-minimal w-16 text-center font-bold text-blue-400 bg-transparent" style="border-bottom:none;">
+                        <span class="text-zinc-700">|</span>
+                        <input type="text" id="j1-des-${i}" placeholder="Escribe el premio..." class="input-minimal flex-1 bg-transparent" style="border-bottom:none;">
+                    </div>
+                `;
+            }
+
+            // Generar inputs J2
+            const containerJ2 = document.getElementById('inputs-j2');
+            containerJ2.innerHTML = '';
+            for (let i = 0; i < config.deseos; i++) {
+                containerJ2.innerHTML += `
+                    <div class="flex items-center space-x-3 bg-zinc-950 p-2 rounded-xl border border-zinc-800/50 transition focus-within:border-rose-500/50">
+                        <input type="number" id="j2-num-${i}" placeholder="Nº" class="input-minimal w-16 text-center font-bold text-rose-400 bg-transparent" style="border-bottom:none;">
+                        <span class="text-zinc-700">|</span>
+                        <input type="text" id="j2-des-${i}" placeholder="Escribe el premio..." class="input-minimal flex-1 bg-transparent" style="border-bottom:none;">
+                    </div>
+                `;
+            }
+
+            showScreen('screen-setup');
+        }
+
+        function startGame() {
+            premios = {};
+            numerosSacados = [];
+            let numerosElegidos = new Set();
+
+            // Guardar J1
+            for (let i = 0; i < config.deseos; i++) {
+                let num = parseInt(document.getElementById(`j1-num-${i}`).value);
+                let des = document.getElementById(`j1-des-${i}`).value.trim();
+                if (!num || !des || num < 1 || num > config.total || numerosElegidos.has(num)) {
+                    showAlert(`Revisa a ${config.p1Name}:\nNúmeros únicos entre 1 y ${config.total}, y sin dejar campos vacíos.`);
+                    return;
+                }
+                premios[num] = { jugador: 1, nombre: config.p1Name, deseo: des, colorClass: "text-blue-400", borderClass: "border-blue-500", bgClass: "bg-blue-600/20", neonColor: "#3B82F6" };
+                numerosElegidos.add(num);
+            }
+
+            // Guardar J2
+            for (let i = 0; i < config.deseos; i++) {
+                let num = parseInt(document.getElementById(`j2-num-${i}`).value);
+                let des = document.getElementById(`j2-des-${i}`).value.trim();
+                if (!num || !des || num < 1 || num > config.total || numerosElegidos.has(num)) {
+                    showAlert(`Revisa a ${config.p2Name}:\nNúmeros únicos entre 1 y ${config.total}, y sin dejar campos vacíos.`);
+                    return;
+                }
+                premios[num] = { jugador: 2, nombre: config.p2Name, deseo: des, colorClass: "text-rose-400", borderClass: "border-rose-500", bgClass: "bg-rose-600/20", neonColor: "#F43F5E" };
+                numerosElegidos.add(num);
+            }
+
+            // Preparar el bombo
+            numerosDisponibles = Array.from({length: config.total}, (_, i) => i + 1);
+            for (let i = numerosDisponibles.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [numerosDisponibles[i], numerosDisponibles[j]] = [numerosDisponibles[j], numerosDisponibles[i]];
+            }
+
+            turnoActual = 1;
+            updateTurnUI();
+            updateHistorialUI();
+            
+            resetBolaUI();
+            document.getElementById('premio-container').classList.add('hidden');
+            document.getElementById('reloj-wrapper').classList.add('hidden');
+            document.getElementById('btn-sacar').disabled = false;
+            document.getElementById('btn-sacar').classList.remove('opacity-50', 'cursor-not-allowed');
+
+            showScreen('screen-game');
+        }
+
+        function updateTurnUI() {
+            const indicator = document.getElementById('turn-indicator');
+            if (turnoActual === 1) {
+                indicator.innerHTML = `Turno: <span class="text-blue-400">${config.p1Name}</span>`;
+            } else {
+                indicator.innerHTML = `Turno: <span class="text-rose-400">${config.p2Name}</span>`;
+            }
+        }
+
+        function updateHistorialUI() {
+            const container = document.getElementById('historial-container');
+            container.innerHTML = '';
+            numerosSacados.forEach(num => {
+                let extraClass = '';
+                if (premios[num]) {
+                    extraClass = premios[num].jugador === 1 ? 'win-p1' : 'win-p2';
+                }
+                container.innerHTML += `<div class="history-ball ${extraClass} animate-fade">${num}</div>`;
+            });
+            container.scrollTop = container.scrollHeight;
+        }
+
+        function resetBolaUI() {
+            const bola = document.getElementById('bola-sorteo');
+            const numText = document.getElementById('numero-text');
+            bola.className = "main-ball w-48 h-48 md:w-56 md:h-56 rounded-full border-[6px] border-zinc-800 flex items-center justify-center mb-10 bg-zinc-950 relative shadow-inner";
+            numText.className = "text-7xl md:text-8xl font-black text-white tracking-tighter";
+            bola.style.boxShadow = "none";
+        }
+
+        function sacarNumero() {
+            if (numerosDisponibles.length === 0) {
+                showAlert("¡Sorteo finalizado! Ya han salido todos los números.");
+                return;
+            }
+
+            const btn = document.getElementById('btn-sacar');
+            btn.disabled = true;
+            btn.classList.add('opacity-50', 'cursor-not-allowed');
+
+            const numText = document.getElementById('numero-text');
+            
+            let counter = 0;
+            // Ruleta efecto visual rápido
+            let shuffleInterval = setInterval(() => {
+                numText.innerText = Math.floor(Math.random() * config.total) + 1;
+                soundTick();
+                counter++;
+                if(counter > 15) {
+                    clearInterval(shuffleInterval);
+                    revelarNumero();
+                }
+            }, 60);
+        }
+
+        function revelarNumero() {
+            const numeroSacado = numerosDisponibles.pop();
+            numerosSacados.push(numeroSacado);
+            
+            const numText = document.getElementById('numero-text');
+            const bola = document.getElementById('bola-sorteo');
+            const premioContainer = document.getElementById('premio-container');
+            const premioText = document.getElementById('premio-text');
+            const btn = document.getElementById('btn-sacar');
+            const relojWrapper = document.getElementById('reloj-wrapper');
+
+            numText.innerText = numeroSacado;
+            updateHistorialUI();
+
+            bola.classList.remove('animate-fade');
+            void bola.offsetWidth;
+            bola.classList.add('animate-fade');
+
+            if (premios[numeroSacado]) {
+                // ¡PREMIO!
+                soundWin();
+                const premio = premios[numeroSacado];
+                
+                // Diseño de bola ganadora con neón
+                bola.className = `main-ball w-48 h-48 md:w-56 md:h-56 rounded-full border-[6px] ${premio.borderClass} ${premio.bgClass} flex items-center justify-center mb-10 relative`;
+                bola.style.boxShadow = `0 0 40px ${premio.neonColor}60, inset 0 0 20px ${premio.neonColor}40`;
+                numText.className = "text-7xl md:text-8xl font-black text-white tracking-tighter";
+
+                premioContainer.classList.remove('hidden');
+                premioText.innerHTML = `<span class="${premio.colorClass} text-3xl md:text-4xl block mb-2 tracking-tighter">${premio.nombre}</span> <span class="text-zinc-400 text-lg font-light tracking-wide uppercase">HA GANADO:</span><br><span class="font-bold text-white text-2xl mt-2 block">"${premio.deseo}"</span>`;
+                
+                confetti({
+                    particleCount: 120, spread: 80, origin: { y: 0.6 },
+                    colors: premio.jugador === 1 ? ['#3b82f6', '#93c5fd', '#ffffff'] : ['#f43f5e', '#fda4af', '#ffffff'],
+                    disableForReducedMotion: true
+                });
+
+                if (config.timer > 0) {
+                    iniciarTimer();
+                } else {
+                    relojWrapper.classList.add('hidden');
+                    setTimeout(siguienteTurno, 4000);
+                }
+                
+            } else {
+                // NADA
+                soundFail();
+                resetBolaUI();
+                numText.innerText = numeroSacado; 
+                
+                premioContainer.classList.remove('hidden');
+                relojWrapper.classList.add('hidden');
+                premioText.innerHTML = "Número sin premio.<br><span class='text-zinc-500 text-sm font-light uppercase tracking-widest mt-2 block'>Cambio de turno</span>";
+
+                setTimeout(siguienteTurno, 1800);
+            }
+        }
+
+        function siguienteTurno() {
+            document.getElementById('premio-container').classList.add('hidden');
+            document.getElementById('reloj-wrapper').classList.add('hidden');
+            resetBolaUI();
+            document.getElementById('numero-text').innerText = "?";
+            
+            // Resetear el círculo del reloj para que no haga animación rara al desaparecer
+            const timerCircle = document.getElementById('timer-circle');
+            timerCircle.style.transition = 'none';
+            timerCircle.style.strokeDashoffset = 0;
+            
+            turnoActual = turnoActual === 1 ? 2 : 1;
+            updateTurnUI();
+            
+            const btn = document.getElementById('btn-sacar');
+            btn.disabled = false;
+            btn.classList.remove('opacity-50', 'cursor-not-allowed');
+        }
+
+        function iniciarTimer() {
+            let totalTime = config.timer;
+            let timeLeft = totalTime;
+            
+            const relojWrapper = document.getElementById('reloj-wrapper');
+            const timerText = document.getElementById('timer-text');
+            const timerCircle = document.getElementById('timer-circle');
+            
+            // Mostrar y preparar el reloj
+            relojWrapper.classList.remove('hidden');
+            timerText.innerText = timeLeft;
+            
+            // Asegurarnos de que el círculo empieza lleno
+            timerCircle.style.transition = 'none';
+            timerCircle.style.strokeDashoffset = 0;
+            
+            // Forzar reflow para que pille la transición limpia en el siguiente frame
+            void timerCircle.offsetWidth; 
+            timerCircle.style.transition = 'stroke-dashoffset 1s linear';
+
+            timerInterval = setInterval(() => {
+                timeLeft--;
+                timerText.innerText = timeLeft;
+                
+                // Calcular cuánto vaciar el círculo (de 0 a TIMER_CIRCUMFERENCE)
+                const offset = TIMER_CIRCUMFERENCE - (timeLeft / totalTime) * TIMER_CIRCUMFERENCE;
+                timerCircle.style.strokeDashoffset = offset;
+                
+                // Cambiar color a rojo si quedan 5 segundos o menos
+                if (timeLeft <= 5 && timeLeft > 0) {
+                    timerCircle.style.stroke = "#EF4444"; // Rojo vibrante
+                    timerText.classList.add('text-rose-500');
+                }
+                
+                if (timeLeft <= 0) {
+                    clearInterval(timerInterval);
+                    timerText.innerText = "0";
+                    playTone(600, 'sine', 0.5, 0.1); 
+                    
+                    setTimeout(() => {
+                        // Limpiar estilos rojizos por si acaso para la próxima
+                        timerCircle.style.stroke = "#FBBF24"; 
+                        timerText.classList.remove('text-rose-500');
+                        siguienteTurno();
+                    }, 2000);
+                }
+            }, 1000);
+        }
+
+    </script>
+</body>
+</html>
